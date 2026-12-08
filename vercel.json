@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/api/cv" },
+    { "source": "/admin", "destination": "/admin/index.html" }
+  ]
+}

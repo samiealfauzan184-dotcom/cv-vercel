@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Admin CV</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="wrap" id="app"></div><div class="toast" id="toast" hidden role="status"></div>
+<script>
+(function(){
+var app=document.getElementById('app'),T=document.getElementById('toast'),D=null,tab='profil',tt;
+function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function say(m,bad){T.textContent=m;T.hidden=false;T.style.background=bad?'#B3261E':'';T.style.color=bad?'#fff':'';clearTimeout(tt);tt=setTimeout(function(){T.hidden=true},2200)}
+async function api(m,body,url){
+  var r=await fetch(url||'/api/data',{method:m,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  var j={};try{j=await r.json()}catch(x){}
+  if(r.status===401&&!url){D=null;login();throw new Error('')}
+  if(!r.ok)throw new Error(j.error||'Terjadi kesalahan');return j}
+function login(err){
+  app.innerHTML='<form class="msg card" id="lf"><h1>Masuk admin</h1><p class="err">'+e(err||'')+'</p><label><span class="lb">Password</span><input type="password" id="pw" autocomplete="current-password" required autofocus></label><button class="btn">Masuk</button></form>';
+  document.getElementById('lf').onsubmit=async function(ev){ev.preventDefault();
+    try{await api('POST',{password:document.getElementById('pw').value},'/api/login');await boot()}catch(x){login(x.message)}}}
+function field(n,l,v,o,id){var fid='f'+id+n;
+  var i=o==='area'?'<textarea name="'+n+'" id="'+fid+'" rows="5">'+e(v)+'</textarea>':o==='range'?'<input type="range" name="'+n+'" id="'+fid+'" min="0" max="100" step="5" value="'+e(v)+'"><span class="hint">'+e(v)+'%</span>':'<input name="'+n+'" id="'+fid+'" value="'+e(v)+'">';
+  return'<label class="'+(o==='area'||o==='full'?'full':'')+'" for="'+fid+'"><span class="lb">'+l+'</span>'+i+'</label>'}
+function draw(){
+  var tabs=[['profil','Profil dan kontak']].concat(Object.keys(D.schema).map(function(k){return[k,D.schema[k].h]}));
+  var h='<div class="top"><span class="brand">CV</span><div class="row" style="margin:0"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Lihat CV ↗</a><button class="btn ghost sm" data-a="logout">Keluar</button></div></div><div class="adm"><nav class="side" aria-label="Bagian admin">'+
+    tabs.map(function(t){return'<button class="tab" type="button" data-tab="'+t[0]+'"'+(t[0]===tab?' aria-current="page"':'')+'>'+e(t[1])+'</button>'}).join('')+'</nav><main class="panel"><div class="bh"><h1>'+e(tabs.filter(function(t){return t[0]===tab})[0][1])+'</h1></div>';
+  if(tab==='profil'){
+    h+='<div class="grid card" data-card="profil">'+D.profilFields.map(function(f){return field(f[0],f[1],D.profil[f[0]],f[2],'p')}).join('')+'<div class="full"><button class="btn" data-a="profil">Simpan</button></div></div>'}
+  else{var sc=D.schema[tab],arr=D.lists[tab];
+    h+=(arr.length?arr.map(function(it,i){
+      return'<div class="card" data-id="'+it.id+'"><div class="ch"><strong>'+e(it[sc.ti]||'Tanpa judul')+'</strong></div><div class="grid">'+sc.f.map(function(f){return field(f[0],f[1],it[f[0]],f[2],it.id)}).join('')+'</div>'+
+      '<div class="row"><button class="btn sm" data-a="save">Simpan</button><button class="btn ghost sm" data-a="up" aria-label="Naikkan"'+(i?'':' disabled')+'>↑</button><button class="btn ghost sm" data-a="down" aria-label="Turunkan"'+(i<arr.length-1?'':' disabled')+'>↓</button><button class="btn ghost sm" data-a="del">Hapus</button></div></div>'}).join(''):'<p class="empty">Belum ada data.</p>')+
+      '<button class="btn" data-a="add">+ '+e(sc.add)+'</button>'}
+  app.innerHTML=h+'</main></div>'}
+async function boot(){try{D=await api('GET');draw()}catch(x){if(x.message)say(x.message,1)}}
+app.addEventListener('input',function(ev){if(ev.target.type==='range'){var s=ev.target.nextElementSibling;if(s)s.textContent=ev.target.value+'%'}});
+var armT;
+app.addEventListener('click',async function(ev){
+  var t=ev.target.closest('[data-tab]');if(t){tab=t.dataset.tab;draw();return}
+  var b=ev.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;
+  if(a==='logout'){await api('DELETE',null,'/api/login');D=null;login();return}
+  if(a==='del'&&!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Yakin?';clearTimeout(armT);armT=setTimeout(function(){b.classList.remove('arm');b.textContent='Hapus'},2800);return}
+  var card=b.closest('[data-card],[data-id]'),data={};
+  if(card)card.querySelectorAll('[name]').forEach(function(i){data[i.name]=i.value});
+  var body={do:a,tab:tab,id:card&&card.dataset.id,data:data};
+  b.disabled=true;
+  try{await api('POST',body);D=await api('GET');var y=scrollY;draw();scrollTo(0,y);say(a==='del'?'Item dihapus':a==='add'?'Item ditambahkan':'Tersimpan')}
+  catch(x){b.disabled=false;if(x.message)say(x.message,1)}
+});
+boot();
+})();
+</script></body></html>
